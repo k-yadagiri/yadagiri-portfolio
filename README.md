@@ -1,69 +1,32 @@
-# Yadagiri Kuruva: Portfolio
+# Yadagiri Kuruva – Portfolio
 
-A static portfolio site built with HTML5, CSS3 and vanilla JavaScript. No build step, no frameworks, no API keys.
+Welcome to my personal portfolio! I am a B.Tech graduate in Computer Science and Engineering (AI & Data Science), passionate about building practical AI and software solutions.
 
-```
-yadagiri-portfolio/
-├── index.html
-├── style.css
-├── script.js
-├── robots.txt
-├── sitemap.xml
-├── vercel.json
-├── README.md
-└── assets/
-    ├── images/      profile.webp, favicon.png, apple-touch-icon.png, og-image.png, project-1..3.webp
-    └── documents/   Yadagiri_Resume.pdf
-```
+### What You'll Find
 
-## Run locally
+- **About Me:** My background, career interests, and professional goals.
+- **Technical Skills:** Python, Machine Learning, Deep Learning, Generative AI, LLMs, RAG, Agentic AI, SQL, and related technologies.
+- **Projects:** Hands-on AI/ML projects, including Intelligent Document Assistant, Agentic AI Chatbot Mentor, and other machine learning applications.
+- **Experience:** My internship and practical learning experience.
+- **Education:** My academic background and qualifications.
+- **Certifications:** Relevant technical certifications.
+- **Resume:** Downloadable resume.
+- **Contact:** Links to connect with me through LinkedIn, GitHub, and email.
 
-Open `index.html` directly in a browser, or serve the folder (recommended):
+### Website Features
 
-```bash
-cd yadagiri-portfolio
-python3 -m http.server 8000
-# open http://localhost:8000
-```
+- Responsive design for desktop and mobile.
+- Dark and light themes.
+- Interactive project filtering.
+- Smooth navigation and animations.
+- SEO-friendly structure.
 
-## Deploy to GitHub, then Vercel
+### Live Portfolio
 
-1. Create an empty repository on GitHub, for example `yadagiri-portfolio`.
-2. From the project folder:
-   ```bash
-   git init
-   git add .
-   git commit -m "Initial portfolio"
-   git branch -M main
-   git remote add origin https://github.com/k-yadagiri/yadagiri-portfolio.git
-   git push -u origin main
-   ```
-3. Go to https://vercel.com/new, import the repository.
-4. Framework Preset: **Other**. Leave Build Command and Output Directory empty. Click **Deploy**.
+[https://yadagiri-portfolio.vercel.app/](https://yadagiri-portfolio.vercel.app/)
 
-Every `git push` to `main` redeploys automatically.
+### Technologies Used
 
-## After the first deploy: update the domain
+HTML5, CSS3, JavaScript, Git, GitHub, and Vercel.
 
-The files use the placeholder domain `https://yadagiri-portfolio.vercel.app`. If Vercel gives you a different URL (or you add a custom domain), find and replace that string in:
-
-- `index.html` (canonical, Open Graph, Twitter, JSON-LD)
-- `sitemap.xml`
-- `robots.txt`
-
-Social previews need the absolute `og:image` URL to be correct. You can check them with a link preview tool after deploying.
-
-## Updating content
-
-- **Projects:** each project is an `<article class="project">` in `index.html`. Copy one, edit the text and links, and set `data-category` to `genai` or `ml` so the filter works.
-- **Resume:** replace `assets/documents/Yadagiri_Resume.pdf` with the new file, keeping the same name.
-- **Colors:** edit the variables at the top of `style.css` (`:root` for dark, `:root[data-theme="light"]` for light).
-- **Photo:** replace `assets/images/profile.webp` (about 720 px wide works well).
-
-## Features
-
-- Dark charcoal theme with a light theme toggle (remembered in the browser)
-- Responsive layout with a mobile menu
-- Smooth scrolling, current-section highlighting, project filter
-- Semantic HTML, skip link, visible keyboard focus, reduced-motion support
-- SEO title and description, Open Graph and Twitter tags, JSON-LD, sitemap and robots.txt
+Feel free to explore my projects and connect with me!

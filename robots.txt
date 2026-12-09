@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://yadagiri-portfolio.vercel.app/sitemap.xml

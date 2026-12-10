@@ -2,22 +2,24 @@
   'use strict';
 
   var root = document.documentElement;
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   /* ---------- Theme toggle ---------- */
   var themeBtn = document.getElementById('theme-toggle');
-  function syncThemeLabel() {
-    var isDark = root.getAttribute('data-theme') !== 'light';
-    themeBtn.setAttribute('aria-label', isDark ? 'Switch to light theme' : 'Switch to dark theme');
+  function syncTheme() {
+    var dark = root.getAttribute('data-theme') !== 'light';
+    themeBtn.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', isDark ? '#1b1d21' : '#f6f7f9');
+    if (meta) meta.setAttribute('content', dark ? '#0b0b13' : '#f6f5fc');
+    if (window.__netRefresh) window.__netRefresh();
   }
   themeBtn.addEventListener('click', function () {
     var next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
     root.setAttribute('data-theme', next);
     try { localStorage.setItem('theme', next); } catch (e) { /* storage unavailable */ }
-    syncThemeLabel();
+    syncTheme();
   });
-  syncThemeLabel();
+  syncTheme();
 
   /* ---------- Mobile navigation ---------- */
   var nav = document.getElementById('site-nav');
@@ -32,28 +34,32 @@
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && nav.classList.contains('is-open')) { setNav(false); navBtn.focus(); }
   });
-  window.matchMedia('(min-width: 861px)').addEventListener('change', function (m) { if (m.matches) setNav(false); });
+  document.addEventListener('click', function (e) {
+    if (nav.classList.contains('is-open') && !e.target.closest('.site-header')) setNav(false);
+  });
+  window.matchMedia('(min-width: 981px)').addEventListener('change', function (m) { if (m.matches) setNav(false); });
 
-  /* ---------- Highlight current section in the nav ---------- */
+  /* ---------- Active navigation link ---------- */
   var links = Array.prototype.slice.call(nav.querySelectorAll('a[href^="#"]'));
   var sections = links.map(function (a) { return document.querySelector(a.getAttribute('href')); }).filter(Boolean);
+  function setCurrent(id) {
+    links.forEach(function (a) {
+      var on = a.getAttribute('href') === '#' + id;
+      a.classList.toggle('is-current', on);
+      if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+    });
+  }
   if ('IntersectionObserver' in window && sections.length) {
     var spy = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        if (!entry.isIntersecting) return;
-        links.forEach(function (a) {
-          var current = a.getAttribute('href') === '#' + entry.target.id;
-          a.classList.toggle('is-current', current);
-          if (current) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
-        });
-      });
-    }, { rootMargin: '-45% 0px -50% 0px' });
+      entries.forEach(function (entry) { if (entry.isIntersecting) setCurrent(entry.target.id); });
+    }, { rootMargin: '-40% 0px -55% 0px' });
     sections.forEach(function (s) { spy.observe(s); });
   }
 
   /* ---------- Project filters ---------- */
   var filters = Array.prototype.slice.call(document.querySelectorAll('.filter'));
   var projects = Array.prototype.slice.call(document.querySelectorAll('.project'));
+  var status = document.getElementById('filter-status');
   filters.forEach(function (btn) {
     btn.addEventListener('click', function () {
       var f = btn.getAttribute('data-filter');
@@ -62,18 +68,143 @@
         b.classList.toggle('is-active', on);
         b.setAttribute('aria-pressed', String(on));
       });
+      var shown = 0;
       projects.forEach(function (p) {
-        p.hidden = !(f === 'all' || p.getAttribute('data-category') === f);
+        var match = f === 'all' || p.getAttribute('data-category') === f;
+        p.hidden = !match;
+        p.classList.remove('is-showing');
+        if (match) {
+          shown++;
+          p.classList.remove('reveal', 'in'); /* never leave a card stuck invisible after filtering */
+          void p.offsetWidth;                 /* restart the entrance animation */
+          p.classList.add('is-showing');
+        }
       });
-      /* A hidden lead card would leave a gap; make the first visible card full width instead. */
-      var visible = projects.filter(function (p) { return !p.hidden; });
-      projects.forEach(function (p) { p.classList.remove('project-lead'); });
-      if (f === 'all' && projects[0]) projects[0].classList.add('project-lead');
-      else if (visible[0] && visible.length % 2 === 1) visible[0].classList.add('project-lead');
+      if (status) status.textContent = 'Showing ' + shown + ' project' + (shown === 1 ? '' : 's');
     });
   });
+
+  /* ---------- Scroll reveal ---------- */
+  var revealEls = Array.prototype.slice.call(document.querySelectorAll('.reveal'));
+  function settle(el) {
+    /* After the entrance finishes, drop the reveal classes so hover transforms work normally. */
+    var delay = parseFloat(getComputedStyle(el).getPropertyValue('--d')) || 0;
+    setTimeout(function () { el.classList.remove('reveal', 'in'); }, 900 + delay * 1000);
+  }
+  if ('IntersectionObserver' in window && !reduceMotion.matches) {
+    var io = new IntersectionObserver(function (entries, obs) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add('in');
+        settle(entry.target);
+        obs.unobserve(entry.target);
+      });
+    }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
+    revealEls.forEach(function (el) { io.observe(el); });
+  } else {
+    revealEls.forEach(function (el) { el.classList.add('in'); });
+  }
+
+  /* ---------- Scroll progress + back-to-top ---------- */
+  var bar = document.getElementById('progress');
+  var topBtn = document.getElementById('to-top');
+  var ticking = false;
+  function onScroll() {
+    var y = window.pageYOffset || root.scrollTop;
+    var max = root.scrollHeight - window.innerHeight;
+    if (bar) bar.style.transform = 'scaleX(' + (max > 0 ? Math.min(y / max, 1) : 0) + ')';
+    if (topBtn) {
+      if (y > 700) { topBtn.hidden = false; requestAnimationFrame(function () { topBtn.classList.add('is-visible'); }); }
+      else { topBtn.classList.remove('is-visible'); if (!topBtn.hidden) setTimeout(function () { if (!topBtn.classList.contains('is-visible')) topBtn.hidden = true; }, 320); }
+    }
+    ticking = false;
+  }
+  window.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+  onScroll();
+  if (topBtn) {
+    topBtn.addEventListener('click', function () {
+      window.scrollTo({ top: 0, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+    });
+  }
 
   /* ---------- Footer year ---------- */
   var year = document.getElementById('year');
   if (year) year.textContent = new Date().getFullYear();
+
+  /* ---------- Neural-network background ---------- */
+  (function () {
+    var canvas = document.getElementById('net');
+    if (!canvas || !canvas.getContext) return;
+    var ctx = canvas.getContext('2d');
+    var nodes = [], w = 0, h = 0, dpr = 1, rgb = '167,139,250', raf = 0, last = 0;
+
+    function readColor() {
+      var v = getComputedStyle(root).getPropertyValue('--net').trim();
+      if (v) rgb = v.replace(/\s+/g, '');
+    }
+    function build() {
+      var count = Math.round(Math.min(64, Math.max(20, (w * h) / 28000)));
+      nodes = [];
+      for (var i = 0; i < count; i++) {
+        nodes.push({ x: Math.random() * w, y: Math.random() * h, vx: (Math.random() - 0.5) * 0.28, vy: (Math.random() - 0.5) * 0.28, r: Math.random() * 1.4 + 0.8 });
+      }
+    }
+    function size(rebuild) {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = window.innerWidth; h = window.innerHeight;
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (rebuild || !nodes.length) build();
+    }
+    function draw(step) {
+      ctx.clearRect(0, 0, w, h);
+      var maxD = w < 600 ? 105 : 140, i, j, a, b, dx, dy, d;
+      for (i = 0; i < nodes.length; i++) {
+        a = nodes[i];
+        if (step) {
+          a.x += a.vx; a.y += a.vy;
+          if (a.x < -10) a.x = w + 10; else if (a.x > w + 10) a.x = -10;
+          if (a.y < -10) a.y = h + 10; else if (a.y > h + 10) a.y = -10;
+        }
+        for (j = i + 1; j < nodes.length; j++) {
+          b = nodes[j]; dx = a.x - b.x; dy = a.y - b.y; d = Math.sqrt(dx * dx + dy * dy);
+          if (d < maxD) {
+            ctx.strokeStyle = 'rgba(' + rgb + ',' + ((1 - d / maxD) * 0.32).toFixed(3) + ')';
+            ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+          }
+        }
+      }
+      ctx.fillStyle = 'rgba(' + rgb + ',0.55)';
+      for (i = 0; i < nodes.length; i++) {
+        ctx.beginPath(); ctx.arc(nodes[i].x, nodes[i].y, nodes[i].r, 0, 6.2832); ctx.fill();
+      }
+    }
+    function loop(t) {
+      raf = requestAnimationFrame(loop);
+      if (t - last < 33) return; /* about 30 fps is plenty for a background */
+      last = t; draw(true);
+    }
+    function start() {
+      cancelAnimationFrame(raf);
+      if (reduceMotion.matches || document.hidden) { draw(false); return; }
+      raf = requestAnimationFrame(loop);
+    }
+
+    var lastW = 0;
+    var resizeTimer;
+    window.addEventListener('resize', function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function () {
+        var widthChanged = Math.abs(window.innerWidth - lastW) > 40; /* ignore mobile address-bar height changes */
+        lastW = window.innerWidth; size(widthChanged); if (reduceMotion.matches) draw(false);
+      }, 150);
+    });
+    document.addEventListener('visibilitychange', start);
+    if (reduceMotion.addEventListener) reduceMotion.addEventListener('change', start);
+    window.__netRefresh = function () { readColor(); if (reduceMotion.matches) draw(false); };
+
+    lastW = window.innerWidth;
+    readColor(); size(true); start();
+  })();
 })();

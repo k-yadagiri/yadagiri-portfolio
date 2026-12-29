@@ -136,17 +136,28 @@
     var canvas = document.getElementById('net');
     if (!canvas || !canvas.getContext) return;
     var ctx = canvas.getContext('2d');
-    var nodes = [], w = 0, h = 0, dpr = 1, rgb = '167,139,250', raf = 0, last = 0;
+    var nodes = [], w = 0, h = 0, dpr = 1, raf = 0, prev = 0;
+    var rgb = '167,139,250', rgb2 = '79,216,232';
+    var mouse = { x: -9999, y: -9999, on: false };
 
     function readColor() {
+      var light = root.getAttribute('data-theme') === 'light';
       var v = getComputedStyle(root).getPropertyValue('--net').trim();
-      if (v) rgb = v.replace(/\s+/g, '');
+      rgb = v ? v.replace(/\s+/g, '') : rgb;
+      rgb2 = light ? '14,116,144' : '79,216,232';
     }
     function build() {
-      var count = Math.round(Math.min(64, Math.max(20, (w * h) / 28000)));
+      var cap = w < 700 ? 44 : 84;
+      var count = Math.round(Math.min(cap, Math.max(26, (w * h) / 21000)));
       nodes = [];
       for (var i = 0; i < count; i++) {
-        nodes.push({ x: Math.random() * w, y: Math.random() * h, vx: (Math.random() - 0.5) * 0.28, vy: (Math.random() - 0.5) * 0.28, r: Math.random() * 1.4 + 0.8 });
+        var ang = Math.random() * 6.2832;
+        var sp = 22 + Math.random() * 38;            /* pixels per second */
+        nodes.push({
+          x: Math.random() * w, y: Math.random() * h,
+          vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
+          r: Math.random() * 1.6 + 1, accent: Math.random() < 0.22
+        });
       }
     }
     function size(rebuild) {
@@ -156,53 +167,68 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (rebuild || !nodes.length) build();
     }
-    function draw(step) {
+    function draw(dt) {
       ctx.clearRect(0, 0, w, h);
-      var maxD = w < 600 ? 105 : 140, i, j, a, b, dx, dy, d;
+      var maxD = w < 600 ? 110 : 150, i, j, a, b, dx, dy, d, col;
       for (i = 0; i < nodes.length; i++) {
         a = nodes[i];
-        if (step) {
-          a.x += a.vx; a.y += a.vy;
-          if (a.x < -10) a.x = w + 10; else if (a.x > w + 10) a.x = -10;
-          if (a.y < -10) a.y = h + 10; else if (a.y > h + 10) a.y = -10;
+        if (dt) {
+          a.x += a.vx * dt; a.y += a.vy * dt;
+          if (a.x < -12) a.x = w + 12; else if (a.x > w + 12) a.x = -12;
+          if (a.y < -12) a.y = h + 12; else if (a.y > h + 12) a.y = -12;
         }
         for (j = i + 1; j < nodes.length; j++) {
           b = nodes[j]; dx = a.x - b.x; dy = a.y - b.y; d = Math.sqrt(dx * dx + dy * dy);
           if (d < maxD) {
-            ctx.strokeStyle = 'rgba(' + rgb + ',' + ((1 - d / maxD) * 0.32).toFixed(3) + ')';
+            ctx.strokeStyle = 'rgba(' + rgb + ',' + ((1 - d / maxD) * 0.45).toFixed(3) + ')';
             ctx.lineWidth = 1;
             ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
           }
         }
+        if (mouse.on) { /* the pointer joins the network */
+          dx = a.x - mouse.x; dy = a.y - mouse.y; d = Math.sqrt(dx * dx + dy * dy);
+          if (d < 170) {
+            ctx.strokeStyle = 'rgba(' + rgb2 + ',' + ((1 - d / 170) * 0.55).toFixed(3) + ')';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(mouse.x, mouse.y); ctx.stroke();
+          }
+        }
       }
-      ctx.fillStyle = 'rgba(' + rgb + ',0.55)';
       for (i = 0; i < nodes.length; i++) {
-        ctx.beginPath(); ctx.arc(nodes[i].x, nodes[i].y, nodes[i].r, 0, 6.2832); ctx.fill();
+        a = nodes[i]; col = a.accent ? rgb2 : rgb;
+        ctx.fillStyle = 'rgba(' + col + ',0.14)';
+        ctx.beginPath(); ctx.arc(a.x, a.y, a.r * 3.4, 0, 6.2832); ctx.fill();
+        ctx.fillStyle = 'rgba(' + col + ',0.85)';
+        ctx.beginPath(); ctx.arc(a.x, a.y, a.r, 0, 6.2832); ctx.fill();
       }
     }
     function loop(t) {
       raf = requestAnimationFrame(loop);
-      if (t - last < 33) return; /* about 30 fps is plenty for a background */
-      last = t; draw(true);
+      var dt = prev ? Math.min((t - prev) / 1000, 0.05) : 0.016; /* time-based, so speed is the same on 60 Hz and 120 Hz screens */
+      prev = t; draw(dt);
     }
     function start() {
-      cancelAnimationFrame(raf);
-      if (reduceMotion.matches || document.hidden) { draw(false); return; }
+      cancelAnimationFrame(raf); prev = 0;
+      if (reduceMotion.matches || document.hidden) { draw(0); return; }
       raf = requestAnimationFrame(loop);
     }
 
-    var lastW = 0;
-    var resizeTimer;
+    var lastW = 0, resizeTimer;
     window.addEventListener('resize', function () {
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(function () {
         var widthChanged = Math.abs(window.innerWidth - lastW) > 40; /* ignore mobile address-bar height changes */
-        lastW = window.innerWidth; size(widthChanged); if (reduceMotion.matches) draw(false);
+        lastW = window.innerWidth; size(widthChanged); if (reduceMotion.matches) draw(0);
       }, 150);
     });
+    window.addEventListener('pointermove', function (e) {
+      if (e.pointerType === 'touch') return;
+      mouse.x = e.clientX; mouse.y = e.clientY; mouse.on = true;
+    }, { passive: true });
+    document.addEventListener('pointerleave', function () { mouse.on = false; });
     document.addEventListener('visibilitychange', start);
     if (reduceMotion.addEventListener) reduceMotion.addEventListener('change', start);
-    window.__netRefresh = function () { readColor(); if (reduceMotion.matches) draw(false); };
+    window.__netRefresh = function () { readColor(); if (reduceMotion.matches) draw(0); };
 
     lastW = window.innerWidth;
     readColor(); size(true); start();
